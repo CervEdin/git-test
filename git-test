@@ -122,6 +122,14 @@ make_output_dirs() {
     fi
 }
 
+op_in_progress() {
+    for f in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD
+    do
+        test -e "$(git rev-parse --git-path "$f")" && return 0
+    done
+    return 1
+}
+
 decide_refs() {
     if test -n "$*"; then
         echo "$*"
@@ -478,6 +486,10 @@ else
     # already recorded its rerere entries but is not yet committed.  Because
     # the cache is keyed on the tree, committing that exact tree later -- the
     # merge commit -- reuses this result instead of re-running the test.
+    #
+    # A stopped merge, cherry-pick or revert gets staged mode even when the
+    # index matches HEAD: range mode's checkouts would delete MERGE_HEAD,
+    # CHERRY_PICK_HEAD or REVERT_HEAD.
     git update-index -q --ignore-submodules --refresh
     if ! git rev-parse --verify -q HEAD >/dev/null ; then
         # No commit to diff against (unborn HEAD); defer to git's checks.
@@ -488,6 +500,10 @@ else
         require_clean_work_tree test
     elif ! git diff-index --cached --quiet --ignore-submodules HEAD -- ; then
         staged_tree=$(git write-tree)
+        staged_why="Work tree is dirty"
+    elif op_in_progress ; then
+        staged_tree=$(git write-tree)
+        staged_why="A merge, cherry-pick or revert is in progress"
     fi
 fi
 
@@ -539,7 +555,7 @@ trap "atexit_cleanup" INT TERM EXIT
 
 if test -n "$staged_tree" ; then
     if test -z "$GIT_QUIET" ; then
-        gettext "Work tree is dirty; testing the staged tree in place."
+        gettext "$staged_why; testing the staged tree in place."
         echo
     fi
     make_output_dirs
