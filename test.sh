@@ -520,6 +520,31 @@ test "$(git symbolic-ref --short HEAD)" = "master"              ; check
 ! test -d .git/test-cache/testing                               ; check
 $PROJECT -v --verify=true master                     >out 2>err ; check
 
+info "# Feature: keep a stopped merge, cherry-pick or revert"
+
+git switch -q -c conflict                       >/dev/null 2>&1 ; check
+echo "conflicting side" > subject
+git commit -q -am "conflicting side"            >/dev/null 2>&1 ; check
+git switch -q master                            >/dev/null 2>&1 ; check
+echo "SUT, our side" > subject
+git commit -q -am "our side"                    >/dev/null 2>&1 ; check
+
+info "A stopped merge resolved to HEAD's tree is tested in place"
+git merge conflict                              >/dev/null 2>&1 ; check_fail
+git checkout -q --ours -- subject && git add subject            ; check
+git diff --cached --quiet HEAD                                  ; check
+$PROJECT -v --verify="grep SUT subject"              >out 2>err ; check
+grep "merge, cherry-pick or revert is in progress" out >/dev/null ; check
+test -f "$(git rev-parse --git-path MERGE_HEAD)"                ; check
+git merge --abort                               >/dev/null 2>&1 ; check
+
+info "A stopped cherry-pick resolved to HEAD's tree is tested in place"
+git cherry-pick conflict                        >/dev/null 2>&1 ; check_fail
+git checkout -q --ours -- subject && git add subject            ; check
+$PROJECT -v --verify="grep SUT subject"              >out 2>err ; check
+test -f "$(git rev-parse --git-path CHERRY_PICK_HEAD)"          ; check
+git cherry-pick --abort                         >/dev/null 2>&1 ; check
+
 info "TODO: check output report feature/s"
 
 if [ $verb -ge 1 ]; then
