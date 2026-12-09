@@ -557,6 +557,9 @@ if test -n "$staged_tree" ; then
     if test -z "$GIT_QUIET" ; then
         gettext "$staged_why; testing the staged tree in place."
         echo
+        if test $# -gt 0 ; then
+            printf '%s\n' "Not testing $*: only the staged tree is tested."
+        fi
     fi
     make_output_dirs
     run_staged_test
